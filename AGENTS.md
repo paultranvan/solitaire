@@ -14,7 +14,7 @@ npm run format     # prettier --write .
 ```
 
 Run a single test file: `npx vitest run src/game/__tests__/moves.test.ts`
-Run a single test by name: `npx vitest run -t "tableau to foundation"`
+Run a single test by name: `npx vitest run -t "tableauToFoundation"`
 
 Path alias `@/*` resolves to `src/*` (configured in both `tsconfig.json` and `vite.config.ts`).
 
@@ -42,8 +42,8 @@ Outer layers:
   helper (not a store) that derives the leaderboard / rankings / medals from
   the stats store's game log.
 - `persistence/db.ts` — `idb-keyval` wrapped with an `{ schemaVersion, data }`
-  envelope per key (`KEY_GAME`, `KEY_STATS`, `KEY_SETTINGS`). All reads return
-  `null` on schema mismatch / parse failure rather than throwing.
+  envelope per key (`KEY_GAME`, `KEY_STATS`, `KEY_SETTINGS`, `KEY_LEADERBOARD`).
+  All reads return `null` on schema mismatch / parse failure rather than throwing.
 - `persistence/gameAutosave.ts` — 250 ms debounced autosave hook; clears the
   saved game on win (`isWon`).
 - `dnd/` — translates dnd-kit drag source + drop target into a `Move`. Drop ids
@@ -64,16 +64,17 @@ Outer layers:
 geometric blow-up), then pushes the prior state onto `next.history`. `undo`
 pops the last snapshot. **Anywhere you mint a new `GameState` outside
 `applyMove` (`createInitialState`, `handleNewGame`, `handleRestart`) you must
-keep `schemaVersion: 1` and reset `history: []`** — otherwise loaded saves and
-stats can drift.
+keep `schemaVersion: 1` and reset `history: []` and `moveLog: []`** — otherwise
+loaded saves and stats can drift, and the log no longer replays to the
+current position.
 
 ### Foundations are NOT pre-assigned to suits
 
 The 4 foundation slots accept any suit; the visual suit hint on empty piles is
 decorative. Auto-move (`game/auto.ts`) and hints (`game/hints.ts`) both scan
 all 4 piles for a legal landing via `findFoundationFor` in `rules.ts`. This
-invariant has caused regressions before; read the comment at the top of
-`auto.ts` before touching foundation routing.
+invariant has caused regressions before; read the comment above
+`findFoundationFor` before touching foundation routing.
 
 ### Animation contract (motion/react + layoutId)
 
@@ -235,7 +236,8 @@ Anything read back from IndexedDB or from an imported backup file is validated
 and rebuilt field-by-field before it reaches a store: `parseSavedGame`
 (`persistence/gameAutosave.ts`, requires exactly one full deck),
 `sanitizeGameRecord` (`store/statsStore.ts`, used by both hydration and
-`parseImport`), and `sanitizeSettings` (`store/settingsStore.ts`). Invalid
+`parseImport`), `sanitizeSettings` (`store/settingsStore.ts`), and
+`sanitizeQueue` / `sanitizePastWins` (`store/leaderboardStore.ts`). Invalid
 input falls back to defaults / is dropped rather than thrown. On GitHub Pages
 the origin is shared with other projects, so these blobs can be written by
 code that isn't ours — and a bad one is reloaded on every boot. When you add a
@@ -246,10 +248,11 @@ discarded on load.
 
 `vite.config.ts` injects a strict CSP `<meta>` into the production
 `index.html` only (the dev server needs inline scripts). Everything must be
-same-origin: no inline `<script>`, no remote scripts/fonts/images, no network
-calls. If a new dependency needs more, widen the specific directive there
-rather than dropping the policy, and re-check the built app's console for
-violations.
+same-origin: no inline `<script>`, no remote scripts/fonts/images, and no
+network calls except to the leaderboard origin, which `connect-src` allows
+only when the build sets `VITE_LEADERBOARD_URL`. If a new dependency needs
+more, widen the specific directive there rather than dropping the policy, and
+re-check the built app's console for violations.
 
 ### Winnable-only deals run off the main thread
 
@@ -281,17 +284,24 @@ Vitest + jsdom (`vite.config.ts → test`); setup at `src/test-setup.ts` pulls i
 bulk of coverage is on `src/game/` — every `Move` kind has legal/illegal
 cases, undo round-trips, history-cap enforcement, solver soundness, scoring,
 and integration coverage — with further suites across `store/` (reducer,
-stats, settings, records), `persistence/` (stats backup round-trips), and
-`dnd/`. UI tests cover `Board`, `RecordsPanel`, and the `format` / card-rank
-helpers.
+stats, settings, records, leaderboard store), `persistence/` (game autosave,
+stats backup round-trips), `leaderboard/` (API client, display names, past
+wins), `dnd/`, and the worker's submission validation
+(`worker/src/__tests__/`). UI tests cover `Board`, `RecordsPanel`, the win
+sheet's publish step and world ranking (`WorldRank.test.tsx`), and the
+`format` / card-rank helpers.
 
 ## Conventions
 
 - TypeScript strict mode, `noUnusedLocals` and `noUnusedParameters` on. Prefix
   intentionally-unused names with `_` (matches the eslint rule).
-- ESLint ignores `dist`, `node_modules`, `ios`, `android`, `.superpowers`.
+- ESLint ignores `dist`, `node_modules`, `ios`, `android`, `.superpowers`,
+  `.claude`, and the worker's `node_modules`, `.wrangler` and
+  `worker-configuration.d.ts`.
 - React 18 StrictMode is enabled (`main.tsx`) — every effect runs twice in
   dev. The autosave debounce, audio prime listener, and timers all tolerate
   this; new effects must too.
-- Prettier formatting is the source of truth (`.prettierrc.json`). Run
-  `npm run format` before committing if unsure.
+- Prettier is the formatting standard (`.prettierrc.json`), but CI does not
+  check it and some older files don't match. Format the files you change
+  (`npx prettier --write <files>`); `npm run format` rewrites the whole repo
+  and would pull those files into your commit.
