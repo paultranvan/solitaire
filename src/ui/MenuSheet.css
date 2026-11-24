@@ -1,317 +1,344 @@
 /* ============================================================
-   Menu — Refined Felt Ledger
-   Parchment ink + aged gold on dark felt. Editorial typography
-   with system serifs. Generous spacing on desktop.
+   Menu — parchment ink and aged gold on dark felt.
+   This file holds the menu's frame (game actions, tab bar) and the
+   pieces its three tabs share; each tab's own layout sits beside its
+   component (StatsPanel, ScoreTable, SettingsPanel).
    ============================================================ */
 
-.m-section {
-  margin-bottom: 36px;
-}
-.m-section:last-child {
-  margin-bottom: 8px;
+.m-menu {
+  /* Height of the sticky tab bar, and where the space under it starts for
+     whatever sticks below (a table's header row). Sticky offsets count from
+     inside the scrolling body's padding, hence the subtraction. */
+  --m-tabs-h: 60px;
+  --m-sticky-top: calc(var(--m-tabs-h) - var(--sheet-pad-top));
 }
 
-/* ---- Game actions row (top of sheet: New Game / Restart) ---- */
+.m-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: block;
+}
 
-.m-game-actions {
+/* ---- Game actions (New game / Restart) ---- */
+
+/* The gap under the actions is padding, not margin: MenuSheet reads this
+   block's height to know where the tab bar starts to stick. */
+.m-head {
+  padding-bottom: 14px;
+}
+
+.m-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.m-action {
   display: flex;
-  gap: 12px;
-  margin-bottom: 32px;
-}
-
-.m-game-action {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 18px 12px;
-  background: rgba(243, 236, 217, 0.04);
-  border: 1px solid var(--rule);
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  background: rgba(243, 236, 217, 0.05);
+  border: 1px solid var(--rule-strong);
   border-radius: 12px;
   color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 0.02em;
   cursor: pointer;
   transition:
     background 0.15s,
     border-color 0.15s,
-    color 0.15s,
-    transform 0.18s;
+    transform 0.15s;
 }
 
-.m-game-action:hover:not(:disabled) {
-  background: rgba(243, 236, 217, 0.09);
-  border-color: var(--rule-strong);
+.m-action:hover:not(:disabled) {
+  background: rgba(243, 236, 217, 0.1);
 }
 
-.m-game-action:active:not(:disabled) {
-  transform: scale(0.98);
+.m-action:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
-.m-game-action:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.m-action:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
-.m-game-action--accent {
-  background: var(--gold-soft);
-  border-color: rgba(216, 182, 111, 0.35);
-  color: var(--gold);
-}
-
-.m-game-action--accent:hover:not(:disabled) {
-  background: rgba(216, 182, 111, 0.16);
-  border-color: rgba(216, 182, 111, 0.55);
-}
-
-.m-game-action__glyph {
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: 28px;
-  line-height: 1;
-}
-
-.m-game-action__icon {
-  width: 22px;
-  height: 22px;
-  display: block;
-  color: var(--ink-soft);
-}
-
-.m-game-action__label {
-  line-height: 1;
-}
-
-/* "STATISTICS" eyebrow with hairline rules flanking the title.
-   Engraved-plaque feel, like a chapter heading in a card-club ledger. */
-.m-eyebrow {
+.m-action__text {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin: 0 0 22px;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--gold);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
 }
 
-.m-eyebrow__line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--rule-strong) 30%,
-    var(--rule-strong) 70%,
-    transparent 100%
-  );
-}
-
-@media (min-width: 720px) {
-  .m-eyebrow {
-    margin-bottom: 28px;
-  }
-}
-
-/* ---- Stat hero grid ---- */
-
-.stat-hero-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  margin-bottom: 28px;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-  position: relative;
-}
-
-/* Double border: subtle inset shadow for the engraved feel */
-.stat-hero-grid::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -3px;
-  height: 1px;
-  background: var(--rule);
-  pointer-events: none;
-}
-
-.stat-hero {
-  text-align: center;
-  padding: 22px 8px 20px;
-  border-right: 1px solid var(--rule);
-  position: relative;
-}
-.stat-hero:last-child {
-  border-right: none;
-}
-
-.stat-hero__value {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(34px, 5vw, 52px);
-  line-height: 1;
-  color: var(--ink);
-  font-feature-settings: 'lnum', 'tnum';
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.stat-hero__label {
-  margin-top: 10px;
-  font-family: var(--font-sans);
-  font-size: 10.5px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink-quiet);
-  font-weight: 500;
-}
-
-@media (min-width: 720px) {
-  .stat-hero {
-    padding: 28px 12px 24px;
-  }
-  .stat-hero__label {
-    font-size: 11px;
-    margin-top: 12px;
-  }
-}
-
-/* ---- Quiet rows (settings + total time) ---- */
-
-.m-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--rule);
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  color: var(--ink);
-}
-
-.m-row:last-child {
-  border-bottom: none;
-}
-
-.m-row--quiet {
-  color: var(--ink-soft);
-  font-size: 13px;
-  border-bottom: none;
-  padding-top: 4px;
-  padding-bottom: 8px;
-  margin-bottom: 16px;
-  letter-spacing: 0.02em;
-}
-
-.m-row--quiet .num {
+.m-action__label {
   font-family: var(--font-display);
   font-size: 16px;
-  color: var(--ink);
-  font-feature-settings: 'lnum', 'tnum';
-  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
 }
 
-/* A settings row whose control is a text field: let the field take the slack. */
-.m-row--field .text-input {
-  flex: 1;
-  min-width: 0;
-  max-width: 220px;
-  text-align: right;
-}
-
-.m-row__hint {
-  display: inline-block;
-  margin-left: 10px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  color: var(--ink-faint);
-  font-weight: 500;
-}
-
-/* ---- Toggle ---- */
-
-.toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--rule);
+.m-action__hint {
   font-family: var(--font-sans);
-  font-size: 14.5px;
-  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--ink-quiet);
+}
+
+/* The menu's one call-to-action: the same gold plate as .btn--primary. */
+.m-action--primary {
+  background: linear-gradient(180deg, #ecd197 0%, #cfa95c 100%);
+  border-color: rgba(255, 240, 200, 0.35);
+  color: #22190a;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.45) inset,
+    0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.m-action--primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f3dba6 0%, #d8b266 100%);
+}
+
+.m-action--primary .m-action__label {
+  font-weight: 600;
+}
+
+.m-action--primary .m-action__hint {
+  color: rgba(34, 25, 10, 0.68);
+}
+
+/* ---- Tab bar ---- */
+
+/* Sticks to the top of the sheet's scrolling body (its very top: the offset
+   cancels the body's padding), and reaches its edges so nothing shows around
+   it. The background is the sheet's surface at that height, flattened to one
+   colour. */
+.m-tabs {
+  position: sticky;
+  top: calc(-1 * var(--sheet-pad-top));
+  z-index: 3;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: var(--m-tabs-h);
+  margin: 0 calc(-1 * var(--sheet-pad-x)) 22px;
+  padding: 0 var(--sheet-pad-x);
+  background: var(--menu-surface-solid);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.m-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: var(--ink-quiet);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   cursor: pointer;
   transition: color 0.15s;
 }
 
-.toggle:hover {
+.m-tab:hover {
+  color: var(--ink);
+}
+
+.m-tab.is-active {
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.m-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gold);
+}
+
+.m-tab:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+
+/* ---- Tab panel and the pieces the tabs share ---- */
+
+.m-panel {
+  animation: m-panel-in 180ms ease-out both;
+}
+
+@keyframes m-panel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.board[data-animations='off'] .m-panel {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-panel {
+    animation: none;
+  }
+}
+
+/* A titled block inside a tab. */
+.m-block {
+  margin-bottom: 30px;
+}
+
+.m-block:last-child {
+  margin-bottom: 4px;
+}
+
+/* Section title: small gold capitals. */
+.m-eyebrow {
+  margin: 0 0 12px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   color: var(--gold);
 }
 
-.toggle:last-child {
-  border-bottom: none;
+/* A section title with the switch that scopes the section beside it. */
+.m-block__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
-.toggle__label {
-  flex: 1;
+.m-block__head .m-eyebrow {
+  margin: 0;
 }
 
-.toggle__switch {
-  width: 46px;
-  height: 26px;
-  border-radius: 999px;
-  background: rgba(243, 236, 217, 0.14);
-  position: relative;
-  transition:
-    background 0.2s,
-    box-shadow 0.2s;
-  flex-shrink: 0;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+/* On a phone the two don't reliably fit on one line (the title's length
+   changes with the language): the switch goes under the title, full width. */
+@media (max-width: 559px) {
+  .m-block__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .m-block__head .seg {
+    display: flex;
+  }
+
+  .m-block__head .seg__btn {
+    flex: 1;
+  }
 }
 
-.toggle__switch.is-on {
-  background: var(--gold);
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.2),
-    0 0 0 1px rgba(216, 182, 111, 0.3);
+/* Title of a list inside a block. */
+.m-subhead {
+  margin: 20px 0 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
-.toggle__thumb {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--ink);
-  top: 2px;
-  left: 2px;
-  transition: left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+/* ...with a quieter note at the far end of the line. */
+.m-subhead--split {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.toggle__switch.is-on .toggle__thumb {
-  left: 22px;
-  background: #1a1f1c;
+.m-subhead__note {
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--ink-quiet);
 }
 
-.toggle__input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
+/* What a list says when it has nothing to show (yet). */
+.m-empty {
+  margin: 0;
+  padding: 28px 12px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-quiet);
+}
+
+.m-empty p {
+  margin: 0 0 14px;
+}
+
+/* One line of context with, at most, one way to act on it. */
+.m-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: rgba(243, 236, 217, 0.03);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.m-note__name {
+  color: var(--gold-bright);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.m-note__action {
+  flex: none;
+  padding: 6px 2px;
+  background: none;
+  border: none;
+  color: var(--gold);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(216, 182, 111, 0.45);
+}
+
+.m-note__action:hover {
+  color: var(--gold-bright);
+}
+
+.m-note__action:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 /* ---- Segmented control ---- */
 
 .seg {
   display: inline-flex;
+  flex: none;
   background: rgba(243, 236, 217, 0.06);
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -323,7 +350,7 @@
   background: none;
   border: none;
   color: var(--ink-quiet);
-  padding: 8px 16px;
+  padding: 7px 13px;
   font-size: 13px;
   font-weight: 500;
   border-radius: 6px;
@@ -332,7 +359,8 @@
     background 0.18s,
     color 0.18s;
   letter-spacing: 0.01em;
-  min-width: 36px;
+  min-width: 38px;
+  white-space: nowrap;
 }
 
 .seg__btn:hover {
@@ -350,107 +378,6 @@
 
 @media (min-width: 720px) {
   .seg__btn {
-    padding: 10px 20px;
-    font-size: 13.5px;
+    padding: 8px 16px;
   }
-}
-
-/* Button styles (.btn, .btn--ghost, .btn--primary, .btn--danger) live in
-   theme.css since they're shared across sheets. */
-
-.m-section__action {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-
-@media (min-width: 720px) {
-  .m-section__action {
-    margin-top: 20px;
-  }
-}
-
-.confirm-row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-.confirm-row > span {
-  flex: 1;
-}
-
-.swatches {
-  display: inline-flex;
-  gap: 8px;
-}
-
-/* Miniature card backs. .swatches .swatch outranks the .card--back--<id>
-   variant rule, so the lattice pitch can be scaled down to the swatch. */
-.swatches .swatch {
-  --back-step: 4.5px;
-  width: 38px;
-  height: 53px;
-  padding: 0;
-  border-radius: 5px;
-  border: 2px solid #fbf8ee;
-  cursor: pointer;
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.3),
-    0 1px 3px rgba(0, 0, 0, 0.4);
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s;
-}
-
-.swatches .swatch:hover {
-  transform: translateY(-2px);
-}
-
-.swatches .swatch.is-active {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
-}
-
-/* ---- Backup (export / import) ---- */
-
-.m-backup {
-  margin-top: 18px;
-}
-
-.m-backup-row {
-  display: flex;
-  gap: 10px;
-}
-
-.m-backup-row .btn {
-  flex: 1;
-}
-
-.m-backup-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.m-backup-feedback {
-  margin-top: 10px;
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  letter-spacing: 0.02em;
-  text-align: center;
-}
-
-.m-backup-feedback--ok {
-  color: var(--ink-soft);
-}
-
-.m-backup-feedback--err {
-  color: #c98686;
 }

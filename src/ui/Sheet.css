@@ -57,6 +57,33 @@
   }
 }
 
+/* A sheet that swaps its content (the menu's tabs) holds one height, so it
+   doesn't resize under the pointer; its body takes whatever the header leaves. */
+.sheet--tall {
+  height: 88vh;
+  /* The usual surface, held flat across the band where the menu's tab bar
+     sits and sticks, so the bar's own flat background is the same colour as
+     what is around it whatever the sheet's height. */
+  background: linear-gradient(
+    180deg,
+    #1d2521 0,
+    var(--menu-surface-solid) 80px,
+    var(--menu-surface-solid) 260px,
+    #11181c 100%
+  );
+}
+
+.sheet--tall .sheet__body {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (min-width: 720px) {
+  .sheet--tall {
+    height: min(86vh, 780px);
+  }
+}
+
 .sheet__handle {
   width: 40px;
   height: 4px;
@@ -133,16 +160,23 @@
   border-color: var(--rule);
 }
 
+/* The body's padding is exposed as --sheet-pad-top / --sheet-pad-x for
+   content that has to reach the sheet's edges: the menu's sticky tab bar,
+   which a browser would otherwise park inside the padding. */
 .sheet__body {
+  --sheet-pad-top: 22px;
+  --sheet-pad-x: 24px;
   overflow-y: auto;
-  padding: 22px 24px 28px;
+  padding: var(--sheet-pad-top) var(--sheet-pad-x) 28px;
   scrollbar-width: thin;
   scrollbar-color: rgba(243, 236, 217, 0.18) transparent;
 }
 
 @media (min-width: 720px) {
   .sheet__body {
-    padding: 28px 32px 32px;
+    --sheet-pad-top: 28px;
+    --sheet-pad-x: 32px;
+    padding-bottom: 32px;
   }
 }
 

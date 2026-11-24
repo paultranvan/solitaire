@@ -8,11 +8,15 @@ export function Sheet({
   onClose,
   title,
   children,
+  tall = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  // Hold one height whatever the content. For a sheet that swaps its content
+  // (the menu's tabs), so it doesn't resize under the pointer on every swap.
+  tall?: boolean;
 }) {
   const { t } = useT();
   useEffect(() => {
@@ -37,7 +41,7 @@ export function Sheet({
           />
           <div className="sheet-stage">
             <motion.div
-              className="sheet"
+              className={tall ? 'sheet sheet--tall' : 'sheet'}
               role="dialog"
               aria-label={title}
               initial={{ opacity: 0, y: 24 }}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type {
   PastWinsOutcome,
   ScoreSubmission,
@@ -22,7 +22,7 @@ vi.mock('@/leaderboard/api', () => ({
 import { useLeaderboardStore, type WinStatus } from '@/store/leaderboardStore';
 import { defaultSettings, useSettingsStore } from '@/store/settingsStore';
 import { defaultStats, useStatsStore, type GameRecord } from '@/store/statsStore';
-import { RecordsPanel } from '../RecordsPanel';
+import { MenuSheet } from '../MenuSheet';
 import { WinSheet } from '../WinSheet';
 import { WorldRank } from '../WorldRank';
 import { worldTier } from '../worldTier';
@@ -315,7 +315,7 @@ describe('worldTier', () => {
   });
 });
 
-describe('RecordsPanel — world scope', () => {
+describe('MenuSheet — leaderboard tab', () => {
   const entry = (rank: number, name: string, score: number) => ({
     rank,
     name,
@@ -325,21 +325,34 @@ describe('RecordsPanel — world scope', () => {
     dateMs: new Date(2026, 10, 12).getTime(),
   });
 
+  const renderMenu = () =>
+    render(
+      <MenuSheet open onClose={() => {}} onNewGame={() => {}} onRestart={() => {}} canRestart />,
+    );
+  const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+
   it('loads and lists the world top scores for the selected draw mode', async () => {
     fetchLeaderboard.mockResolvedValue({
       total: 340,
       entries: [entry(1, 'Zoé la Brave', 9000), entry(2, 'Swift Fox', 8000)],
     });
-    useSettingsStore.getState().update({ playerName: 'Swift Fox' });
-    render(<RecordsPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'World' }));
+    useSettingsStore.getState().update({ leaderboard: 'on', playerName: 'Swift Fox' });
+    renderMenu();
+    openTab('Leaderboard');
 
     expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(await screen.findByText('Zoé la Brave')).toBeInTheDocument();
     expect(screen.getByText('340 ranked games')).toBeInTheDocument();
     expect(fetchLeaderboard).toHaveBeenLastCalledWith(1);
-    // The player's own entry is marked.
-    expect(screen.getByText('Swift Fox').closest('li')).toHaveClass('lbrow--me');
+    const table = screen.getByRole('table', { name: 'World top 2' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['#', 'Player', 'Score', 'Time', 'Moves', 'Date']);
+    // The player's own entry is marked, and nobody else's.
+    expect(within(table).getByText('Swift Fox').closest('tr')).toHaveClass('is-me');
+    expect(within(table).getByText('Zoé la Brave').closest('tr')).not.toHaveClass('is-me');
 
     fetchLeaderboard.mockResolvedValue({ total: 0, entries: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Draw 3' }));
@@ -347,12 +360,87 @@ describe('RecordsPanel — world scope', () => {
     expect(fetchLeaderboard).toHaveBeenLastCalledWith(3);
   });
 
-  it('shows an error when the board cannot be loaded, and keeps local records reachable', async () => {
+  it('keeps the draw mode chosen in the statistics', async () => {
+    fetchLeaderboard.mockResolvedValue({ total: 1, entries: [entry(1, 'Zoé la Brave', 9000)] });
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Draw 3' }));
+    openTab('Leaderboard');
+    expect(await screen.findByText('Zoé la Brave')).toBeInTheDocument();
+    expect(fetchLeaderboard).toHaveBeenCalledTimes(1);
+    expect(fetchLeaderboard).toHaveBeenLastCalledWith(3);
+    expect(screen.getByRole('button', { name: 'Draw 3' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows an error when the board cannot be loaded, and asks again on demand', async () => {
     fetchLeaderboard.mockResolvedValue(null);
-    render(<RecordsPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'World' }));
+    renderMenu();
+    openTab('Leaderboard');
     expect(await screen.findByRole('alert')).toHaveTextContent('Leaderboard unavailable');
-    fireEvent.click(screen.getByRole('button', { name: 'My scores' }));
+
+    fetchLeaderboard.mockResolvedValue({ total: 1, entries: [entry(1, 'Zoé la Brave', 9000)] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Zoé la Brave')).toBeInTheDocument();
+    expect(fetchLeaderboard).toHaveBeenCalledTimes(2);
+
+    // The player's own statistics stay one tab away.
+    openTab('Statistics');
     expect(screen.getByText(/no wins yet/i)).toBeInTheDocument();
+  });
+
+  it('says where the player stands, and leads to the setting that changes it', async () => {
+    fetchLeaderboard.mockResolvedValue({ total: 0, entries: [] });
+
+    // Not asked yet: nothing to change, only what will happen.
+    renderMenu();
+    openTab('Leaderboard');
+    expect(screen.getByText('Win a game to add your score.')).toBeInTheDocument();
+    cleanup();
+
+    // Taking part: the name their rows carry, and the way to change it.
+    useSettingsStore.getState().update({ leaderboard: 'on', playerName: 'Swift Fox' });
+    renderMenu();
+    openTab('Leaderboard');
+    expect(screen.getByText('Swift Fox')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText('Display name')).toHaveValue('Swift Fox');
+    cleanup();
+
+    // Opted out: said plainly, with the way back in.
+    useSettingsStore.getState().update({ leaderboard: 'off' });
+    renderMenu();
+    openTab('Leaderboard');
+    expect(screen.getByText('You are not taking part in the leaderboard.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Take part' }));
+    expect(screen.getByRole('switch', { name: 'Publish my wins' })).not.toBeChecked();
+    expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
+  });
+
+  it('explains the leaderboard setting in each of its states', () => {
+    renderMenu();
+    openTab('Settings');
+    const toggle = screen.getByRole('switch', { name: 'Publish my wins' });
+
+    // Default: on, but nothing is sent before the publish question is answered.
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/Nothing is sent before that/);
+
+    fireEvent.click(toggle);
+    expect(useSettingsStore.getState().settings.leaderboard).toBe('off');
+    expect(toggle).toHaveAccessibleDescription('Nothing is sent to the leaderboard.');
+
+    // Back on without a name: the question will be asked, not skipped.
+    fireEvent.click(toggle);
+    expect(useSettingsStore.getState().settings.leaderboard).toBe('ask');
+
+    // A name that the server would refuse is flagged and never saved.
+    const name = screen.getByLabelText('Display name');
+    fireEvent.change(name, { target: { value: 'x' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('2 to 20 letters, digits or spaces');
+    fireEvent.blur(name);
+    expect(useSettingsStore.getState().settings.playerName).toBe('');
+    fireEvent.change(name, { target: { value: '  Swift   Fox ' } });
+    fireEvent.blur(name);
+    expect(useSettingsStore.getState().settings.playerName).toBe('Swift Fox');
   });
 });

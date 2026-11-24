@@ -1,415 +1,63 @@
-import { useRef, useState } from 'react';
-import { useStatsStore } from '@/store/statsStore';
-import { useSettingsStore, Settings, CARD_BACKS } from '@/store/settingsStore';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useT } from '@/i18n/useT';
 import { LEADERBOARD_URL } from '@/leaderboard/config';
-import { NAME_MAX_LENGTH, normalizeName } from '@/leaderboard/name';
-import {
-  MAX_IMPORT_BYTES,
-  parseImport,
-  serializeExport,
-  type ParseResult,
-} from '@/persistence/statsTransfer';
 import { Sheet } from './Sheet';
-import { RecordsPanel } from './RecordsPanel';
-import { formatWinPct } from './format';
+import { SettingsPanel } from './SettingsPanel';
+import { StatsPanel } from './StatsPanel';
+import { WorldLeaderboard } from './WorldLeaderboard';
+import type { DrawMode } from './Segmented';
 import './MenuSheet.css';
 
-type ImportFeedback =
-  | { kind: 'success'; added: number; skipped: number }
-  | { kind: 'noNew' }
-  | { kind: 'error'; reason: Exclude<ParseResult, { ok: true }>['reason'] };
+type Tab = 'stats' | 'world' | 'settings';
 
-function BackupRow() {
-  const stats = useStatsStore((s) => s.stats);
-  const mergeImported = useStatsStore((s) => s.mergeImported);
-  const { t } = useT();
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [feedback, setFeedback] = useState<ImportFeedback | null>(null);
-  const timerRef = useRef<number | null>(null);
-
-  const showFeedback = (f: ImportFeedback) => {
-    setFeedback(f);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => setFeedback(null), 4000);
-  };
-
-  const handleExport = () => {
-    const json = serializeExport(stats);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const today = new Date().toISOString().slice(0, 10);
-    a.download = `solitaire-stats-${today}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportClick = () => inputRef.current?.click();
-
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    // Reject before reading: file.text() would pull the whole thing into memory.
-    if (file.size > MAX_IMPORT_BYTES) {
-      showFeedback({ kind: 'error', reason: 'too-large' });
-      return;
-    }
-    let text: string;
-    try {
-      text = await file.text();
-    } catch {
-      showFeedback({ kind: 'error', reason: 'not-json' });
-      return;
-    }
-    const result = parseImport(text);
-    if (!result.ok) {
-      showFeedback({ kind: 'error', reason: result.reason });
-      return;
-    }
-    const { added, skipped } = mergeImported(result.games);
-    if (added === 0) {
-      showFeedback({ kind: 'noNew' });
-    } else {
-      showFeedback({ kind: 'success', added, skipped });
-    }
-  };
-
-  const renderFeedback = () => {
-    if (!feedback) return null;
-    if (feedback.kind === 'success') {
-      const head = t('stats.importResultAdded', { added: feedback.added });
-      const tail =
-        feedback.skipped > 0 ? t('stats.importResultSkipped', { skipped: feedback.skipped }) : '';
-      return (
-        <div className="m-backup-feedback m-backup-feedback--ok" role="status">
-          {head + tail}
-        </div>
-      );
-    }
-    if (feedback.kind === 'noNew') {
-      return (
-        <div className="m-backup-feedback m-backup-feedback--ok" role="status">
-          {t('stats.importNoNew')}
-        </div>
-      );
-    }
-    const key =
-      feedback.reason === 'wrong-kind'
-        ? 'stats.importErrorKind'
-        : feedback.reason === 'unsupported-version'
-          ? 'stats.importErrorVersion'
-          : 'stats.importErrorRead';
-    return (
-      <div className="m-backup-feedback m-backup-feedback--err" role="alert">
-        {t(key)}
-      </div>
-    );
-  };
-
+// Line icons on a 24-unit grid, drawn with currentColor like the top bar's.
+function Icon({ children }: { children: ReactNode }) {
   return (
-    <div className="m-backup">
-      <div className="m-backup-row">
-        <button type="button" className="btn btn--ghost" onClick={handleExport}>
-          {t('stats.exportButton')}
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={handleImportClick}>
-          {t('stats.importButton')}
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="application/json,.json"
-          className="m-backup-input"
-          onChange={handleFile}
-        />
-      </div>
-      {renderFeedback()}
-    </div>
+    <svg
+      className="m-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
   );
 }
 
-function StatHero({ value, label }: { value: string | number; label: string }) {
-  return (
-    <div className="stat-hero">
-      <div className="stat-hero__value">{value}</div>
-      <div className="stat-hero__label">{label}</div>
-    </div>
-  );
-}
-
-function StatsSection() {
-  const stats = useStatsStore((s) => s.stats);
-  const reset = useStatsStore((s) => s.reset);
-  const [confirming, setConfirming] = useState(false);
-  const { t, formatNumber, formatDuration } = useT();
-
-  const totalWon = stats.byMode['1'].won + stats.byMode['3'].won;
-  const totalPlayed = stats.byMode['1'].played + stats.byMode['3'].played;
-
-  return (
-    <section className="m-section">
-      <h3 className="m-eyebrow">
-        <span className="m-eyebrow__line" />
-        {t('stats.title')}
-        <span className="m-eyebrow__line" />
-      </h3>
-
-      <div className="stat-hero-grid">
-        <StatHero value={formatNumber(totalWon)} label={t('stats.wins')} />
-        <StatHero value={formatWinPct(totalWon, totalPlayed)} label={t('stats.winRate')} />
-        <StatHero value={formatNumber(stats.currentStreak)} label={t('stats.streak')} />
-        <StatHero value={formatNumber(stats.longestStreak)} label={t('stats.best')} />
-      </div>
-
-      <RecordsPanel />
-
-      <div className="m-row m-row--quiet">
-        <span>{t('stats.totalTime')}</span>
-        <span className="num">{formatDuration(stats.totalSecondsPlayed)}</span>
-      </div>
-
-      <BackupRow />
-
-      <div className="m-section__action">
-        {confirming ? (
-          <div className="confirm-row">
-            <span>{t('stats.resetPrompt')}</span>
-            <button
-              type="button"
-              className="btn btn--danger"
-              onClick={() => {
-                reset();
-                setConfirming(false);
-              }}
-            >
-              {t('stats.resetYes')}
-            </button>
-            <button type="button" className="btn" onClick={() => setConfirming(false)}>
-              {t('stats.resetNo')}
-            </button>
-          </div>
-        ) : (
-          <button type="button" className="btn btn--ghost" onClick={() => setConfirming(true)}>
-            {t('stats.resetButton')}
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Toggle({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <label className="toggle">
-      <span className="toggle__label">{label}</span>
-      <span className={`toggle__switch${value ? ' is-on' : ''}`} aria-hidden>
-        <span className="toggle__thumb" />
-      </span>
-      <input
-        type="checkbox"
-        className="toggle__input"
-        checked={value}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-    </label>
-  );
-}
-
-// Display name used on the shared leaderboard. The draft is committed on blur
-// or Enter if it is acceptable; otherwise the field snaps back to the saved
-// name rather than storing something the server would refuse.
-function PlayerNameRow({ saved, onSave }: { saved: string; onSave: (name: string) => void }) {
-  const { t } = useT();
-  const [draft, setDraft] = useState(saved);
-  const normalized = normalizeName(draft);
-  const invalid = draft !== '' && normalized === null;
-
-  const commit = () => {
-    if (normalized === null) setDraft(saved);
-    else {
-      setDraft(normalized);
-      if (normalized !== saved) onSave(normalized);
-    }
-  };
-
-  return (
-    <label className="m-row m-row--field">
-      <span>{t('settings.playerName')}</span>
-      <input
-        className="text-input"
-        type="text"
-        value={draft}
-        maxLength={NAME_MAX_LENGTH * 2}
-        aria-invalid={invalid}
-        title={invalid ? t('world.nameInvalid') : undefined}
-        autoComplete="off"
-        autoCapitalize="words"
-        spellCheck={false}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-      />
-    </label>
-  );
-}
-
-function SettingsSection() {
-  const settings = useSettingsStore((s) => s.settings);
-  const update = useSettingsStore((s) => s.update);
-  const { t } = useT();
-
-  const set = (patch: Partial<Settings>) => update(patch);
-
-  return (
-    <section className="m-section">
-      <h3 className="m-eyebrow">
-        <span className="m-eyebrow__line" />
-        {t('settings.title')}
-        <span className="m-eyebrow__line" />
-      </h3>
-
-      <div className="m-row">
-        <span>
-          {t('settings.drawCount')}
-          <span className="m-row__hint">{t('settings.drawCountHint')}</span>
-        </span>
-        <div className="seg">
-          <button
-            type="button"
-            className={`seg__btn${settings.drawCount === 1 ? ' is-active' : ''}`}
-            onClick={() => set({ drawCount: 1 })}
-          >
-            1
-          </button>
-          <button
-            type="button"
-            className={`seg__btn${settings.drawCount === 3 ? ' is-active' : ''}`}
-            onClick={() => set({ drawCount: 3 })}
-          >
-            3
-          </button>
-        </div>
-      </div>
-
-      <div className="m-row">
-        <span>{t('settings.layout')}</span>
-        <div className="seg">
-          <button
-            type="button"
-            className={`seg__btn${settings.handedness === 'right' ? ' is-active' : ''}`}
-            onClick={() => set({ handedness: 'right' })}
-            title={t('settings.rightHandedTitle')}
-          >
-            {t('settings.rightHanded')}
-          </button>
-          <button
-            type="button"
-            className={`seg__btn${settings.handedness === 'left' ? ' is-active' : ''}`}
-            onClick={() => set({ handedness: 'left' })}
-            title={t('settings.leftHandedTitle')}
-          >
-            {t('settings.leftHanded')}
-          </button>
-        </div>
-      </div>
-
-      <div className="m-row">
-        <span>{t('settings.language')}</span>
-        <div className="seg">
-          <button
-            type="button"
-            className={`seg__btn${settings.language === 'en' ? ' is-active' : ''}`}
-            onClick={() => set({ language: 'en' })}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            className={`seg__btn${settings.language === 'fr' ? ' is-active' : ''}`}
-            onClick={() => set({ language: 'fr' })}
-          >
-            Français
-          </button>
-        </div>
-      </div>
-
-      <div className="m-row">
-        <span>{t('settings.cardBack')}</span>
-        <div className="swatches" role="radiogroup" aria-label={t('settings.cardBack')}>
-          {CARD_BACKS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-label={id}
-              aria-checked={settings.cardBack === id}
-              className={`swatch card--back--${id}${settings.cardBack === id ? ' is-active' : ''}`}
-              onClick={() => set({ cardBack: id })}
-            />
-          ))}
-        </div>
-      </div>
-
-      <Toggle
-        label={t('settings.sound')}
-        value={settings.sound}
-        onChange={(v) => set({ sound: v })}
-      />
-      <Toggle
-        label={t('settings.haptics')}
-        value={settings.haptics}
-        onChange={(v) => set({ haptics: v })}
-      />
-      <Toggle
-        label={t('settings.animations')}
-        value={settings.animations}
-        onChange={(v) => set({ animations: v })}
-      />
-      <Toggle
-        label={t('settings.requireWinnable')}
-        value={settings.requireWinnable}
-        onChange={(v) => set({ requireWinnable: v })}
-      />
-      {LEADERBOARD_URL !== null && (
-        <>
-          <Toggle
-            label={t('settings.leaderboard')}
-            value={settings.leaderboard !== 'off'}
-            // Turning it on without a name goes back to 'ask', so the publish
-            // prompt (with its notice) is what collects the name.
-            onChange={(v) =>
-              set({ leaderboard: !v ? 'off' : settings.playerName !== '' ? 'on' : 'ask' })
-            }
-          />
-          {settings.leaderboard !== 'off' && (
-            <PlayerNameRow
-              // Remount when the saved name changes elsewhere (publish prompt)
-              // so the field never shows a stale draft.
-              key={settings.playerName}
-              saved={settings.playerName}
-              onSave={(playerName) => set({ playerName })}
-            />
-          )}
-        </>
-      )}
-    </section>
-  );
-}
+const TAB_ICONS: Record<Tab, ReactNode> = {
+  stats: (
+    <Icon>
+      <path d="M5 20v-7" />
+      <path d="M12 20V4" />
+      <path d="M19 20v-10" />
+    </Icon>
+  ),
+  world: (
+    <Icon>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0Z" />
+      <path d="M8 6H5c0 3 1.2 4.5 3.3 4.8" />
+      <path d="M16 6h3c0 3-1.2 4.5-3.3 4.8" />
+      <path d="M12 13v4" />
+      <path d="M8.5 20h7" />
+    </Icon>
+  ),
+  settings: (
+    <Icon>
+      <path d="M4 7h9" />
+      <path d="M17 7h3" />
+      <circle cx="15" cy="7" r="2" />
+      <path d="M4 17h3" />
+      <path d="M11 17h9" />
+      <circle cx="9" cy="17" r="2" />
+    </Icon>
+  ),
+};
 
 function GameActions({
   onNewGame,
@@ -422,35 +70,34 @@ function GameActions({
 }) {
   const { t } = useT();
   return (
-    <div className="m-game-actions">
-      <button type="button" className="m-game-action m-game-action--accent" onClick={onNewGame}>
-        <span className="m-game-action__glyph" aria-hidden="true">
-          +
+    <div className="m-actions">
+      <button type="button" className="m-action m-action--primary" onClick={onNewGame}>
+        <Icon>
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
+        </Icon>
+        <span className="m-action__text">
+          <span className="m-action__label">{t('menu.newGame')}</span>
+          <span className="m-action__hint">{t('menu.newGameHint')}</span>
         </span>
-        <span className="m-game-action__label">{t('menu.newGame')}</span>
       </button>
-      <button type="button" className="m-game-action" onClick={onRestart} disabled={!canRestart}>
-        <svg
-          className="m-game-action__icon"
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
+      <button type="button" className="m-action" onClick={onRestart} disabled={!canRestart}>
+        <Icon>
           <path d="M3 12a9 9 0 1 0 3-6.7" />
           <path d="M3 4v5h5" />
-        </svg>
-        <span className="m-game-action__label">{t('menu.restart')}</span>
+        </Icon>
+        <span className="m-action__text">
+          <span className="m-action__label">{t('menu.restart')}</span>
+          <span className="m-action__hint">{t('menu.restartHint')}</span>
+        </span>
       </button>
     </div>
   );
 }
 
+// The menu: the two game actions, then one tab each for the player's
+// statistics, the shared leaderboard (when the build has one) and the
+// settings. Only the tab bar stays in view while a tab scrolls.
 export function MenuSheet({
   open,
   onClose,
@@ -465,22 +112,94 @@ export function MenuSheet({
   canRestart: boolean;
 }) {
   const { t } = useT();
+  const [tab, setTab] = useState<Tab>('stats');
+  // The draw mode on show, shared by the statistics and the leaderboard so a
+  // player comparing the two stays on the same mode. Starts on the one played.
+  const [mode, setMode] = useState<DrawMode>(() =>
+    useSettingsStore.getState().settings.drawCount === 3 ? '3' : '1',
+  );
+  const headRef = useRef<HTMLDivElement | null>(null);
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'stats', label: t('stats.title') },
+    ...(LEADERBOARD_URL !== null ? [{ id: 'world' as const, label: t('menu.tabWorld') }] : []),
+    { id: 'settings', label: t('settings.title') },
+  ];
+
+  // A newly chosen tab starts at its top — but only as far up as the point
+  // where the tab bar reaches the top of the sheet, so the bar doesn't jump
+  // away from under the finger that just pressed it.
+  useLayoutEffect(() => {
+    const head = headRef.current;
+    const scroller = head?.closest('.sheet__body');
+    if (!head || !scroller) return;
+    const barReachesTopAt = head.offsetHeight + parseFloat(getComputedStyle(scroller).paddingTop);
+    scroller.scrollTop = Math.min(scroller.scrollTop, barReachesTopAt);
+  }, [tab]);
+
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = tabs.findIndex((x) => x.id === tab);
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    setTab(next.id);
+    e.currentTarget.querySelector<HTMLElement>(`#menu-tab-${next.id}`)?.focus();
+  };
+
   // Close the sheet after a game-changing action so the player sees the new
-  // board immediately. Defer one tick so the click finishes before the sheet
-  // begins its exit animation.
+  // board immediately.
   const fire = (handler: () => void) => () => {
     handler();
     onClose();
   };
+
   return (
-    <Sheet open={open} onClose={onClose} title={t('menu.title')}>
-      <GameActions
-        onNewGame={fire(onNewGame)}
-        onRestart={fire(onRestart)}
-        canRestart={canRestart}
-      />
-      <StatsSection />
-      <SettingsSection />
+    <Sheet open={open} onClose={onClose} title={t('menu.title')} tall>
+      <div className="m-menu">
+        <div className="m-head" ref={headRef}>
+          <GameActions
+            onNewGame={fire(onNewGame)}
+            onRestart={fire(onRestart)}
+            canRestart={canRestart}
+          />
+        </div>
+
+        <div className="m-tabs" role="tablist" aria-label={t('menu.title')} onKeyDown={onTabKey}>
+          {tabs.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`menu-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="menu-panel"
+              tabIndex={tab === id ? 0 : -1}
+              className={`m-tab${tab === id ? ' is-active' : ''}`}
+              onClick={() => setTab(id)}
+            >
+              {TAB_ICONS[id]}
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div
+          key={tab}
+          className="m-panel"
+          role="tabpanel"
+          id="menu-panel"
+          aria-labelledby={`menu-tab-${tab}`}
+        >
+          {tab === 'stats' && <StatsPanel mode={mode} onModeChange={setMode} />}
+          {tab === 'world' && (
+            <WorldLeaderboard
+              mode={mode}
+              onModeChange={setMode}
+              onOpenSettings={() => setTab('settings')}
+            />
+          )}
+          {tab === 'settings' && <SettingsPanel />}
+        </div>
+      </div>
     </Sheet>
   );
 }

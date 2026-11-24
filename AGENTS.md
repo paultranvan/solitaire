@@ -214,7 +214,8 @@ stored columns or the worker's logging change.
   like the rest of the sheet, are switched off by
   `.board[data-animations='off']` and `prefers-reduced-motion`; base styles
   are the resting state, so the banner still shows.
-- `ui/WorldLeaderboard.tsx` is the "World" scope of `RecordsPanel`.
+- `ui/WorldLeaderboard.tsx` is the menu's "Leaderboard" tab (see "Menu sheet"
+  below); the tab only exists when the build has a leaderboard.
 
 Cheat wins and games without a `moveLog` are never offered.
 
@@ -229,6 +230,29 @@ never the deal being published as verified. Players see these entries like any
 other; the worker flags them `verified = 0` for moderation only. This path is
 trust-based by nature — don't widen it (more entries, laxer bounds, a later
 cutoff) without weighing what a hand-written request could then claim.
+
+### Menu sheet
+
+`ui/MenuSheet.tsx` is a frame: the two game actions, a tab bar, and one panel
+at a time — `StatsPanel` (the player's own figures), `WorldLeaderboard`,
+`SettingsPanel` (every preference, grouped, plus backup / reset). It owns the
+selected draw mode, so the statistics and the leaderboard stay on the same
+one. Both lists of games render through `ui/ScoreTable.tsx`. What is not
+obvious from the code:
+
+- Only the tab bar stays in view while a tab scrolls, and the table header
+  under it. Both are `position: sticky` inside `.sheet__body`, and sticky
+  offsets count from inside that body's padding — hence `--sheet-pad-top`
+  (`Sheet.css`), `--m-tabs-h` and `--m-sticky-top` (`MenuSheet.css`). Change
+  the tab bar's height or the body's padding through those variables.
+- Sticky bars need an opaque background over a sheet that is a gradient.
+  `.sheet--tall` therefore holds its gradient flat, at `--menu-surface-solid`,
+  across the band where the bars sit; move one, move the other.
+- On a tab change `MenuSheet` pulls the scroll position back only as far as
+  the point where the bar starts to stick, which it derives from `.m-head`'s
+  height — so the gap under the game actions is padding, not margin.
+- `public/privacy-policy.html` names the "Leaderboard" tab and the "Publish my
+  wins" switch; rename them there too.
 
 ### Stored and imported data is untrusted
 
@@ -287,9 +311,10 @@ and integration coverage — with further suites across `store/` (reducer,
 stats, settings, records, leaderboard store), `persistence/` (game autosave,
 stats backup round-trips), `leaderboard/` (API client, display names, past
 wins), `dnd/`, and the worker's submission validation
-(`worker/src/__tests__/`). UI tests cover `Board`, `RecordsPanel`, the win
-sheet's publish step and world ranking (`WorldRank.test.tsx`), and the
-`format` / card-rank helpers.
+(`worker/src/__tests__/`). UI tests cover `Board`, the menu (`MenuSheet`,
+`StatsPanel`), everything that needs a leaderboard — the win sheet's publish
+step, the world ranking and the menu's leaderboard tab (`WorldRank.test.tsx`)
+— and the `format` / card-rank helpers.
 
 ## Conventions
 

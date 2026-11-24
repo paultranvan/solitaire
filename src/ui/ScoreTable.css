@@ -1,0 +1,164 @@
+/* A ranked list of games: one labelled column per figure, numbers aligned
+   on the right so they compare down the column. */
+
+.score-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.score-table th,
+.score-table td {
+  padding: 0 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* On a table cell this is a minimum: every row is the same height whether
+   or not it carries a badge, and still grows for a name that wraps. */
+.score-table td {
+  height: 44px;
+}
+
+/* The header row stays in view under the menu's tab bar while a long list
+   scrolls (--m-sticky-top; the top of the scroller anywhere else). */
+.score-table th {
+  position: sticky;
+  top: var(--m-sticky-top, 0px);
+  z-index: 2;
+  height: 34px;
+  background: var(--menu-surface-solid);
+  border-bottom: 1px solid var(--rule-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+}
+
+.score-table td {
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.score-table tr:last-child td {
+  border-bottom: none;
+}
+
+.score-table .score-table__rank {
+  width: 38px;
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+.score-table .score-table__name {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.score-table td.score-table__name {
+  color: var(--ink);
+}
+
+.score-table td.score-table__score {
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.score-table td.score-table__date {
+  font-size: 12.5px;
+  color: var(--ink-quiet);
+}
+
+/* Podium places: a small struck disc, drawn here rather than with emoji so
+   it looks the same on every platform. */
+.rank-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: #22190a;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.45) inset,
+    0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.rank-badge--1 {
+  background: linear-gradient(180deg, #f6dc9a 0%, #cfa95c 100%);
+}
+
+.rank-badge--2 {
+  background: linear-gradient(180deg, #eef1f5 0%, #a9b2bd 100%);
+}
+
+.rank-badge--3 {
+  background: linear-gradient(180deg, #edc29a 0%, #b47a4b 100%);
+}
+
+/* The player's own rows on the world board. */
+.score-table tr.is-me td {
+  background: rgba(216, 182, 111, 0.11);
+}
+
+.score-table tr.is-me td:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.score-table tr.is-me td:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.score-table tr.is-me .score-table__player {
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.score-table__you {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 6px 1px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #22190a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+/* With a name column there is no room for the date on a phone. The row's
+   last visible cell is then the one before it. */
+@media (max-width: 559px) {
+  .score-table--players .score-table__date {
+    display: none;
+  }
+
+  .score-table--players tr.is-me td:nth-last-child(2) {
+    border-radius: 0 8px 8px 0;
+  }
+}
+
+@media (min-width: 720px) {
+  .score-table th,
+  .score-table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .score-table .score-table__rank {
+    width: 44px;
+  }
+}

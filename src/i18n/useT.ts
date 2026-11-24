@@ -37,6 +37,9 @@ const buildTranslator = (lang: Lang): Translator => {
     const minutes = Math.floor(sec / 60);
     if (minutes < 60) return t('duration.minutes', { n: minutes });
     const h = Math.floor(minutes / 60);
+    // Past a hundred hours the minutes are noise, and the figure has to stay
+    // short enough for a stats tile.
+    if (h >= 100) return t('duration.hours', { h: formatNumber(h) });
     return t('duration.hoursMinutes', { h, m: minutes % 60 });
   };
   return { t, formatNumber, formatBestTime, formatDuration, lang };

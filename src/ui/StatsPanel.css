@@ -1,0 +1,80 @@
+/* Statistics tab: figures as labelled tiles, three to a row. */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 15px 6px 12px;
+  background: rgba(243, 236, 217, 0.04);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.tile__value {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 6.4vw, 28px);
+  line-height: 1;
+  color: var(--ink);
+  font-feature-settings: 'lnum', 'tnum';
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+/* Same line box as the others, so the labels under a row of tiles line up. */
+.tile__value--long {
+  font-size: clamp(16px, 4.6vw, 20px);
+  line-height: clamp(22px, 6.4vw, 28px);
+}
+
+.tile__label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--ink-quiet);
+}
+
+/* The mode's records are the figures a player tries to beat: gold. */
+.tiles--records .tile {
+  background: rgba(216, 182, 111, 0.07);
+  border-color: rgba(216, 182, 111, 0.22);
+}
+
+.tiles--records .tile__value {
+  color: var(--gold-bright);
+}
+
+/* Played / won / win rate for the selected mode, on one line. */
+.mode-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--ink-quiet);
+}
+
+.mode-line > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mode-line dt,
+.mode-line dd {
+  margin: 0;
+}
+
+.mode-line dd {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
