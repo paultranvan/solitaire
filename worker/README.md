@@ -80,8 +80,8 @@ The worker is live at <https://solitaire-leaderboard.ptranvan.workers.dev>. Its
 D1 database is in Western Europe (the id is in `wrangler.jsonc`).
 
 **CI deploys it.** The `worker` job of `.github/workflows/deploy-pages.yml`
-runs on every push to `master`, after lint and tests and before the web app is
-published. When the push touched the worker or anything it bundles (listed
+runs on every version tag (`v*`), after lint and tests and before the web app is
+published. When the release touched the worker or anything it bundles (listed
 under "Keeping the worker in step with the app"), the job typechecks the
 worker, applies pending migrations and deploys. Otherwise it does nothing. If
 it fails, the web app is not published either, so the app never ships ahead of
@@ -141,7 +141,7 @@ After any change to:
 - the root `package-lock.json` — it pins `seedrandom`, which the deal depends
   on.
 
-**For pushes to `master`, CI takes care of it**: those are exactly the paths
+**For each version tag, CI takes care of it**: those are exactly the paths
 the `worker` job watches (the list lives in the workflow — keep the two in
 sync if the worker starts bundling something else). A push that changes none
 of them leaves the worker alone. Running the workflow by hand from the Actions
