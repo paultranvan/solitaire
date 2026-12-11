@@ -175,8 +175,8 @@ exercise it with `npm run dev` in `worker/`.
 the rules, the moves, the deal, the score formula or those shared rules only
 reaches the server with a new deploy — and a build that gets ahead of its
 worker has its wins refused (a refusal is not retried). The `worker` job in
-`.github/workflows/deploy-pages.yml` handles this for pushes to `master`: when
-the push touched one of the paths it lists, it migrates and deploys the worker
+`.github/workflows/deploy-pages.yml` handles this for each version tag (`v*`): when
+the release touched one of the paths it lists since the tag before, it migrates and deploys the worker
 before the web app is published, and a failure there holds the app back. Keep
 that list of paths in step with what the worker imports. What stays manual,
 and worth saying out loud when you touch those files: the worker must keep

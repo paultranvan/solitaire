@@ -1,7 +1,8 @@
 # Publishes the web app to GitHub Pages — and, first, the leaderboard worker
 # it talks to.
 #
-# On every push to master:
+# On every version tag (v*), the same tag that sends the Android build to the
+# testers. A push to master publishes nothing: merging is not releasing.
 #   build   lint, test, build the web bundle
 #   worker  deploy worker/ to Cloudflare, but only when the push touched the
 #           worker or the code it bundles
@@ -20,7 +21,8 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [master]
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -89,8 +91,8 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
-          # Full history, so the commit this push started from is there to
-          # compare against.
+          # Full history and tags, so the release before this one is there
+          # to compare against.
           fetch-depth: 0
 
       - name: Decide whether the worker needs deploying
@@ -100,6 +102,12 @@ jobs:
           # shape-checked rather than pasted into the script.
           BEFORE: ${{ github.event.before }}
         run: |
+          # A new tag has no commit it started from: compare with the release
+          # before it. Finding none leaves BEFORE empty, and the worker deploys.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
+            BEFORE=$([ -n "$previous" ] && git rev-list -n 1 "$previous" 2>/dev/null || true)
+          fi
           # What the worker is built from: its own package, the game engine,
           # the rules it shares with the app, and the lockfile that pins the
           # engine's dependencies (the seeded shuffle).
@@ -112,9 +120,9 @@ jobs:
             package-lock.json
             .github/workflows/deploy-pages.yml
           )
-          # Deploy unless we can show that none of it changed. A manual run, a
-          # first push or a force-push has no usable starting commit, and then
-          # deploying is the safe answer.
+          # Deploy unless we can show that none of it changed. A manual run or
+          # a first release has no usable starting commit, and then deploying
+          # is the safe answer.
           deploy=true
           if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "${paths[@]}"; then
