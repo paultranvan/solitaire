@@ -23,7 +23,12 @@ const won: GameRecord = {
 };
 
 const renderMenu = (props: Partial<Parameters<typeof MenuSheet>[0]> = {}) => {
-  const handlers = { onClose: vi.fn(), onNewGame: vi.fn(), onRestart: vi.fn() };
+  const handlers = {
+    onClose: vi.fn(),
+    onNewGame: vi.fn(),
+    onRestart: vi.fn(),
+    onDrawCountChange: vi.fn(),
+  };
   render(<MenuSheet open canRestart {...handlers} {...props} />);
   return handlers;
 };
@@ -102,15 +107,18 @@ describe('MenuSheet', () => {
   });
 
   it('changes settings from their rows', () => {
-    renderMenu();
+    const handlers = renderMenu();
     openTab('Settings');
 
+    // The draw mode is handed to the board, which decides whether to deal at
+    // once or ask first; the menu doesn't save it itself.
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Cards per draw' })).getByRole('button', {
         name: '3',
       }),
     );
-    expect(settings().drawCount).toBe(3);
+    expect(handlers.onDrawCountChange).toHaveBeenCalledWith(3);
+    expect(settings().drawCount).toBe(1);
 
     fireEvent.click(screen.getByRole('switch', { name: 'Solvable deals only' }));
     expect(settings().requireWinnable).toBe(true);

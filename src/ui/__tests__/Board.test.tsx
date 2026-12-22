@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { makeCard, RANKS, type Rank, type Suit } from '@/game/card';
 import { createInitialState } from '@/game/state';
 import { blankGameState } from '@/test-utils/factories';
 import { useStatsStore } from '@/store/statsStore';
+import { defaultSettings, useSettingsStore } from '@/store/settingsStore';
 import { Board } from '../Board';
+import { formatMMSS } from '../format';
 
 // Board tests need a non-zero startedAt so the elapsed-time chip renders sanely.
 const blank = (over: Parameters<typeof blankGameState>[0] = {}) =>
@@ -51,8 +53,7 @@ describe('Board', () => {
       vi.useFakeTimers();
       vi.setSystemTime(0);
 
-      const fullSuit = (suit: Suit) =>
-        RANKS.map((r) => makeCard(suit, r as Rank, true));
+      const fullSuit = (suit: Suit) => RANKS.map((r) => makeCard(suit, r as Rank, true));
       const heartsAceToQueen = ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as Rank[]).map((r) =>
         makeCard('h', r, true),
       );
@@ -64,6 +65,8 @@ describe('Board', () => {
         foundations: [fullSuit('s'), fullSuit('c'), fullSuit('d'), heartsAceToQueen],
         startedAt: 0,
         activeMs: 0,
+        // A game in progress: the clock only runs once a move has been made.
+        movesMade: 1,
       });
 
       useStatsStore.getState().reset();
@@ -124,6 +127,117 @@ describe('Board', () => {
         const label = `${rankLabel[top.rank] ?? top.rank} of ${top.suit}`;
         expect(screen.getByLabelText(label)).toBeInTheDocument();
       }
+    });
+  });
+
+  describe('active-play timer', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('stays at zero until the first move, then runs', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+      const initial = blank({ stock: [makeCard('h', 1), makeCard('s', 2)], startedAt: 0 });
+      render(<Board initial={initial} />);
+
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText(formatMMSS(0))).toBeInTheDocument();
+
+      fireEvent.click(screen.getByLabelText(/draw/i));
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(screen.getByText(formatMMSS(5))).toBeInTheDocument();
+    });
+
+    it('does not start on a restored game with no move', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+      // A reloaded save: some time already banked but no move — e.g. a deal
+      // the player only looked at before reloading.
+      const initial = blank({ stock: [makeCard('h', 1)], startedAt: 0, activeMs: 0 });
+      render(<Board initial={initial} />);
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(screen.getByText(formatMMSS(0))).toBeInTheDocument();
+    });
+  });
+
+  describe('changing the draw mode', () => {
+    beforeEach(() => {
+      useSettingsStore.setState({ settings: { ...defaultSettings(), language: 'en' } });
+      useStatsStore.getState().reset();
+    });
+    afterEach(() => useStatsStore.getState().reset());
+
+    const pickDrawCount = (n: '1' | '3') => {
+      fireEvent.click(screen.getByLabelText('menu'));
+      fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Cards per draw' })).getByRole('button', {
+          name: n,
+        }),
+      );
+    };
+    const talonCount = (container: HTMLElement) =>
+      container.querySelectorAll('.talon .card-flip').length;
+    // The menu's "Cards per draw" also matches /draw/, so name the stock exactly.
+    const stock = () => screen.getByRole('button', { name: 'draw' });
+
+    it('re-deals at once in the new mode when no move has been made', () => {
+      const { container } = render(<Board initial={createInitialState({ drawCount: 1 })} />);
+      pickDrawCount('3');
+
+      expect(screen.queryByText(/Start a new game/)).toBeNull();
+      expect(useSettingsStore.getState().settings.drawCount).toBe(3);
+      expect(useStatsStore.getState().stats.games).toHaveLength(0);
+
+      fireEvent.click(stock());
+      expect(talonCount(container)).toBe(3);
+    });
+
+    it('asks first during a game in progress, and confirming starts a new game', () => {
+      const { container } = render(<Board initial={createInitialState({ drawCount: 1 })} />);
+      fireEvent.click(stock());
+      expect(talonCount(container)).toBe(1);
+
+      pickDrawCount('3');
+      expect(screen.getByText('Start a new game with 3-card draw?')).toBeInTheDocument();
+      expect(useSettingsStore.getState().settings.drawCount).toBe(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+      expect(useSettingsStore.getState().settings.drawCount).toBe(3);
+      const games = useStatsStore.getState().stats.games;
+      expect(games).toHaveLength(1);
+      expect(games[0]).toMatchObject({ outcome: 'abandoned', drawCount: 1 });
+
+      // A fresh deal: nothing on the talon, and a draw now turns three cards.
+      expect(talonCount(container)).toBe(0);
+      fireEvent.click(stock());
+      expect(talonCount(container)).toBe(3);
+    });
+
+    it('leaves the game and the setting alone when the player cancels', async () => {
+      const { container } = render(<Board initial={createInitialState({ drawCount: 1 })} />);
+      fireEvent.click(stock());
+      const talonCards = () =>
+        [...container.querySelectorAll('.talon .card-flip')].map((c) =>
+          c.getAttribute('aria-label'),
+        );
+      const talonBefore = talonCards();
+
+      pickDrawCount('3');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() =>
+        expect(screen.queryByText('Start a new game with 3-card draw?')).toBeNull(),
+      );
+      expect(useSettingsStore.getState().settings.drawCount).toBe(1);
+      expect(useStatsStore.getState().stats.games).toHaveLength(0);
+      expect(talonCards()).toEqual(talonBefore);
+      expect(talonBefore).toHaveLength(1);
+      // The menu comes back, still showing the mode in play.
+      const group = screen.getByRole('group', { name: 'Cards per draw' });
+      expect(within(group).getByRole('button', { name: '1' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
   });
 });

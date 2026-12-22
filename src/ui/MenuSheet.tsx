@@ -104,12 +104,16 @@ export function MenuSheet({
   onNewGame,
   onRestart,
   canRestart,
+  onDrawCountChange,
 }: {
   open: boolean;
   onClose: () => void;
   onNewGame: () => void;
   onRestart: () => void;
   canRestart: boolean;
+  // A draw-mode pick from the settings tab. Board decides whether it deals at
+  // once or asks first; the setting itself is saved there.
+  onDrawCountChange: (drawCount: 1 | 3) => void;
 }) {
   const { t } = useT();
   const [tab, setTab] = useState<Tab>('stats');
@@ -197,7 +201,7 @@ export function MenuSheet({
               onOpenSettings={() => setTab('settings')}
             />
           )}
-          {tab === 'settings' && <SettingsPanel />}
+          {tab === 'settings' && <SettingsPanel onDrawCountChange={onDrawCountChange} />}
         </div>
       </div>
     </Sheet>

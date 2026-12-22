@@ -327,7 +327,14 @@ describe('MenuSheet — leaderboard tab', () => {
 
   const renderMenu = () =>
     render(
-      <MenuSheet open onClose={() => {}} onNewGame={() => {}} onRestart={() => {}} canRestart />,
+      <MenuSheet
+        open
+        onClose={() => {}}
+        onNewGame={() => {}}
+        onRestart={() => {}}
+        canRestart
+        onDrawCountChange={() => {}}
+      />,
     );
   const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 

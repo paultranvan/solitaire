@@ -62,7 +62,7 @@ const en = {
   'settings.groupSound': 'Sound and vibration',
   'settings.groupData': 'Your data',
   'settings.drawCount': 'Cards per draw',
-  'settings.drawCountHint': 'Applies from the next game.',
+  'settings.drawCountHint': 'Changing it deals a new game.',
   'settings.requireWinnable': 'Solvable deals only',
   'settings.requireWinnableHint': 'Only deals that can be won are dealt.',
   'settings.layout': 'Layout',
@@ -148,6 +148,12 @@ const en = {
   'world.queued': 'Offline — this score will be sent later.',
   'world.rejected': 'The leaderboard did not accept this score.',
 
+  'drawMode.title': 'Cards per draw',
+  'drawMode.heading': 'Start a new game with {n}-card draw?',
+  'drawMode.subtitle': 'The current game will be counted as abandoned.',
+  'drawMode.confirm': 'New game',
+  'drawMode.cancel': 'Cancel',
+
   'autoComplete.title': 'Well played!',
   'autoComplete.heading': 'You’ve almost won 🎉',
   'autoComplete.subtitle': 'Shall we lay down the rest of the cards?',
@@ -226,7 +232,7 @@ const fr: Record<StringKey, string> = {
   'settings.groupSound': 'Son et vibrations',
   'settings.groupData': 'Vos données',
   'settings.drawCount': 'Cartes par pioche',
-  'settings.drawCountHint': 'S’applique à la prochaine partie.',
+  'settings.drawCountHint': 'La changer lance une nouvelle partie.',
   'settings.requireWinnable': 'Parties gagnables uniquement',
   'settings.requireWinnableHint': 'Seules les donnes qui ont une solution sont distribuées.',
   'settings.layout': 'Disposition',
@@ -312,6 +318,12 @@ const fr: Record<StringKey, string> = {
   'world.alreadyRanked': '🌍 Cette donne est déjà classée : {rank} sur {total}',
   'world.queued': 'Hors ligne — ce score sera envoyé plus tard.',
   'world.rejected': 'Le classement n’a pas retenu ce score.',
+
+  'drawMode.title': 'Cartes par pioche',
+  'drawMode.heading': 'Nouvelle partie en pioche de {n} ?',
+  'drawMode.subtitle': 'La partie en cours sera comptée comme abandonnée.',
+  'drawMode.confirm': 'Nouvelle partie',
+  'drawMode.cancel': 'Annuler',
 
   'autoComplete.title': 'Bien joué !',
   'autoComplete.heading': 'C’est presque gagné 🎉',
