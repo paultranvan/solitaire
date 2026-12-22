@@ -1,9 +1,11 @@
+/* No backdrop-filter here on purpose: blurring this full-viewport layer
+   over the whole board makes Firefox (WebRender) recompute the blur on every
+   frame where something above it changes (sheet scroll, tab fade, hovers),
+   so the menu stutters. A slightly darker veil stands in for the blur. */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 8, 4, 0.55);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(2, 8, 4, 0.64);
   z-index: 50;
 }
 
