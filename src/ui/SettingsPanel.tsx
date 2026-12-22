@@ -303,8 +303,14 @@ function ResetRow() {
 }
 
 // The menu's "Settings" tab: every preference, grouped by what it affects,
-// then what the player can do with their stored data.
-export function SettingsPanel() {
+// then what the player can do with their stored data. The draw mode is the
+// one setting that touches the game on the board, so it goes through Board
+// (onDrawCountChange) rather than straight to the store.
+export function SettingsPanel({
+  onDrawCountChange,
+}: {
+  onDrawCountChange: (drawCount: 1 | 3) => void;
+}) {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   const { t } = useT();
@@ -323,7 +329,7 @@ export function SettingsPanel() {
           <Segmented
             label={t('settings.drawCount')}
             value={settings.drawCount}
-            onChange={(drawCount) => update({ drawCount })}
+            onChange={onDrawCountChange}
             options={[
               { value: 1, label: '1' },
               { value: 3, label: '3' },

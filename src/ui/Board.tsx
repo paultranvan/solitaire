@@ -42,6 +42,7 @@ import { Tableau } from './Tableau';
 import { TopBar } from './TopBar';
 import { WinSheet } from './WinSheet';
 import { AutoCompleteSheet } from './AutoCompleteSheet';
+import { DrawModeSheet } from './DrawModeSheet';
 import { play, primeAudioOnFirstGesture } from '@/audio/sounds';
 import { haptic } from '@/haptics/haptics';
 import { feedback, feedbackForMove } from './feedback';
@@ -130,8 +131,12 @@ export function Board({ initial }: { initial: GameState }) {
   // running segment into state.activeMs via the tick reducer; liveActiveMs
   // returns the up-to-the-moment total without committing (used when recording
   // stats). runningSince mirrors the ref into state so TopBar can re-render.
+  // A game starts with its first move: the clock never runs while
+  // movesMadeRef (mirrored from state by the won-transition effect) is 0, so a
+  // deal the player only looked at — fresh or restored — shows 0:00.
   const activeSinceRef = useRef<number | null>(null);
   const wonRef = useRef(false);
+  const movesMadeRef = useRef(initial.movesMade);
   const [runningSince, setRunningSince] = useState<number | null>(null);
   const flushActiveTime = useCallback(() => {
     const since = activeSinceRef.current;
@@ -144,6 +149,7 @@ export function Board({ initial }: { initial: GameState }) {
   const startActiveTime = useCallback(() => {
     if (activeSinceRef.current !== null) return;
     if (wonRef.current) return;
+    if (movesMadeRef.current === 0) return;
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     const now = Date.now();
     activeSinceRef.current = now;
@@ -250,7 +256,9 @@ export function Board({ initial }: { initial: GameState }) {
     }, 600);
   }, [state, recordGame]);
 
-  // React to won transitions: flush on win, start on new-deal-after-win/undo.
+  // React to won transitions: flush on win, start once the game has a move.
+  // A game with no move yet (a fresh deal, or undone back to the deal) keeps
+  // the clock stopped.
   // Cheap & idempotent on every state change (start/flush early-return when
   // already in target state), so depending on `state` is safe. Declared *after*
   // the win-record effect above so React fires win-record first on the won
@@ -260,7 +268,8 @@ export function Board({ initial }: { initial: GameState }) {
   useEffect(() => {
     const won = isWon(state);
     wonRef.current = won;
-    if (won) flushActiveTime();
+    movesMadeRef.current = state.movesMade;
+    if (won || state.movesMade === 0) flushActiveTime();
     else startActiveTime();
   }, [state, flushActiveTime, startActiveTime]);
 
@@ -375,7 +384,9 @@ export function Board({ initial }: { initial: GameState }) {
     setHint(moveToHint(move));
   };
 
-  const handleNewGame = async () => {
+  // The draw count defaults to the setting; a draw-mode change passes the new
+  // one, since the store update it just made isn't in this render's closure.
+  const handleNewGame = async (drawCount: 1 | 3 = settingsDrawCount) => {
     // Cancel an in-flight winnable-only shuffle if the user re-clicks; we
     // skip re-recording abandon stats since the first call already booked it.
     if (shuffleAbortRef.current !== null) {
@@ -415,7 +426,7 @@ export function Board({ initial }: { initial: GameState }) {
       abandonRecordedRef.current = false;
       dispatch({
         type: 'reset',
-        state: createInitialState({ drawCount: settingsDrawCount, seed }),
+        state: createInitialState({ drawCount, seed }),
       });
     };
 
@@ -430,10 +441,7 @@ export function Board({ initial }: { initial: GameState }) {
     // notice — most attempts return well under 250 ms.
     const overlayTimer = window.setTimeout(() => setIsShuffling(true), 250);
     try {
-      const r = await findWinnableSeed(
-        { drawCount: settingsDrawCount, deadlineMs: 200, maxAttempts: 25 },
-        ac.signal,
-      );
+      const r = await findWinnableSeed({ drawCount, deadlineMs: 200, maxAttempts: 25 }, ac.signal);
       if (ac.signal.aborted) return;
       finish(r.seed);
     } catch (e) {
@@ -446,6 +454,43 @@ export function Board({ initial }: { initial: GameState }) {
       setIsShuffling(false);
       if (shuffleAbortRef.current === ac) shuffleAbortRef.current = null;
     }
+  };
+
+  // A draw-mode pick from the menu. The game on the board never changes mode
+  // in place (its move log is replayed from seed + draw count), so a new mode
+  // always means a new deal. A game nobody has played yet (or one already won,
+  // or already being replaced) is swapped at once; a game in progress is only
+  // given up after the player confirms, which books it as abandoned.
+  const [pendingDrawCount, setPendingDrawCount] = useState<1 | 3 | null>(null);
+  const switchDrawCount = (drawCount: 1 | 3) => {
+    useSettingsStore.getState().update({ drawCount });
+    void handleNewGame(drawCount);
+  };
+  const handleDrawCountChange = (drawCount: 1 | 3) => {
+    if (drawCount === settingsDrawCount) return;
+    // The game on the board already plays this mode (the setting was changed
+    // under an older build that applied it from the next game): just save it.
+    if (drawCount === state.drawCount && state.movesMade > 0 && !isWon(state)) {
+      useSettingsStore.getState().update({ drawCount });
+      return;
+    }
+    if (state.movesMade === 0 || isWon(state) || abandonRecordedRef.current) {
+      switchDrawCount(drawCount);
+      return;
+    }
+    // One sheet at a time: the menu steps aside for the question, and comes
+    // back if the player cancels.
+    setMenuOpen(false);
+    setPendingDrawCount(drawCount);
+  };
+  const confirmDrawCount = () => {
+    if (pendingDrawCount === null) return;
+    setPendingDrawCount(null);
+    switchDrawCount(pendingDrawCount);
+  };
+  const cancelDrawCount = () => {
+    setPendingDrawCount(null);
+    setMenuOpen(true);
   };
 
   // Hidden cheat: typing "win" anywhere installs a winning state that preserves
@@ -542,9 +587,15 @@ export function Board({ initial }: { initial: GameState }) {
         <MenuSheet
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
-          onNewGame={handleNewGame}
+          onNewGame={() => void handleNewGame()}
           onRestart={handleRestart}
           canRestart={state.movesMade > 0}
+          onDrawCountChange={handleDrawCountChange}
+        />
+        <DrawModeSheet
+          drawCount={pendingDrawCount}
+          onConfirm={confirmDrawCount}
+          onCancel={cancelDrawCount}
         />
         {isShuffling ? (
           <div className="board__shuffling" role="status" aria-live="polite">
@@ -559,7 +610,7 @@ export function Board({ initial }: { initial: GameState }) {
           onClose={() => setWinOpen(false)}
           onNewGame={() => {
             setWinOpen(false);
-            handleNewGame();
+            void handleNewGame();
           }}
           onReplay={() => {
             setWinOpen(false);
