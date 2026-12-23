@@ -31,20 +31,23 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 // A setting: what it is, optionally what it does, and its control. `stack`
-// puts the control under the text, for the ones too wide to sit beside it.
+// puts the control under the text, for the ones too wide to sit beside it;
+// `wide` does so only on a phone, for the ones that fit beside it elsewhere.
 function Row({
   label,
   hint,
   stack = false,
+  wide = false,
   children,
 }: {
   label: string;
   hint?: string;
   stack?: boolean;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={`s-row${stack ? ' s-row--stack' : ''}`}>
+    <div className={`s-row${stack ? ' s-row--stack' : ''}${wide ? ' s-row--wide' : ''}`}>
       <div className="s-row__text">
         <span className="s-row__label">{label}</span>
         {hint !== undefined && <span className="s-row__hint">{hint}</span>}
@@ -345,7 +348,7 @@ export function SettingsPanel({
       </Group>
 
       <Group title={t('settings.groupDisplay')}>
-        <Row label={t('settings.cardBack')}>
+        <Row label={t('settings.cardBack')} wide>
           <div className="swatches" role="radiogroup" aria-label={t('settings.cardBack')}>
             {CARD_BACKS.map((id) => (
               <button
@@ -361,6 +364,7 @@ export function SettingsPanel({
           </div>
         </Row>
         <Row
+          wide
           label={t('settings.layout')}
           hint={t(
             settings.handedness === 'right'
@@ -383,7 +387,7 @@ export function SettingsPanel({
           value={settings.animations}
           onChange={(animations) => update({ animations })}
         />
-        <Row label={t('settings.language')}>
+        <Row label={t('settings.language')} wide>
           <Segmented
             label={t('settings.language')}
             value={settings.language}
