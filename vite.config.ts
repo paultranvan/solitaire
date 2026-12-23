@@ -1,6 +1,7 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 // Content-Security-Policy for the shipped bundle. The app is fully static:
@@ -62,8 +63,18 @@ const contentSecurityPolicy = (leaderboardUrl: string | undefined): Plugin => ({
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, 'VITE_');
+  const appVersion = (
+    JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as {
+      version: string;
+    }
+  ).version;
   return {
     base: './',
+    // The app's version, shown at the bottom of the Settings tab. Read from
+    // package.json (bumped before each release tag) and inlined at build time,
+    // so the bundle never fetches or reads it at run time. Vitest uses this
+    // config too, so tests see the same value.
+    define: { __APP_VERSION__: JSON.stringify(appVersion) },
     plugins: [react(), contentSecurityPolicy(env.VITE_LEADERBOARD_URL?.trim() || undefined)],
     resolve: {
       alias: { '@': path.resolve(__dirname, './src') },

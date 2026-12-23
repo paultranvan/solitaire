@@ -8,6 +8,7 @@ vi.mock('@/leaderboard/config', () => ({ LEADERBOARD_URL: null }));
 import { defaultSettings, useSettingsStore } from '@/store/settingsStore';
 import { defaultStats, useStatsStore, type GameRecord } from '@/store/statsStore';
 import { MenuSheet } from '../MenuSheet';
+import packageJson from '../../../package.json';
 
 const won: GameRecord = {
   outcome: 'won',
@@ -139,6 +140,15 @@ describe('MenuSheet', () => {
     // Switching language relabels the menu in place.
     fireEvent.click(screen.getByRole('button', { name: 'Français' }));
     expect(screen.getByRole('tab', { name: 'Réglages' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows the version from package.json at the bottom of the settings', () => {
+    renderMenu();
+    openTab('Settings');
+    expect(screen.getByText(`Version ${packageJson.version}`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
+    expect(screen.getByText(`Version ${packageJson.version}`)).toBeInTheDocument();
   });
 
   it('erases the statistics only after a confirmation', () => {
