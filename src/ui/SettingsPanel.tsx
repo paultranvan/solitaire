@@ -437,6 +437,8 @@ export function SettingsPanel({
         <BackupRow />
         <ResetRow />
       </Group>
+
+      <p className="s-version">{t('settings.version', { version: __APP_VERSION__ })}</p>
     </>
   );
 }

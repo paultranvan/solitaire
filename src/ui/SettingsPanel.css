@@ -77,6 +77,15 @@
   border-radius: 0 0 11px 11px;
 }
 
+/* Which build this is, for bug reports: a quiet line under the last card. */
+.s-version {
+  margin: -8px 0 4px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
 /* Two actions of equal weight, side by side. */
 .s-buttons {
   display: grid;
