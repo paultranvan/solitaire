@@ -72,6 +72,34 @@
   align-items: stretch;
 }
 
+/* A control too wide to share a phone's row with its text (a segmented
+   control with words, the card-back swatches): under the text, across the
+   card, so the label and hint keep the full width. */
+@media (max-width: 559px) {
+  .s-row--wide {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .s-row--wide .s-row__control {
+    align-items: stretch;
+  }
+
+  .s-row--wide .seg {
+    display: flex;
+  }
+
+  .s-row--wide .seg__btn {
+    flex: 1;
+  }
+
+  .s-row--wide .swatches {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
 .s-row--confirm {
   background: rgba(138, 42, 42, 0.14);
   border-radius: 0 0 11px 11px;

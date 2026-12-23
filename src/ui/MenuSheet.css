@@ -109,6 +109,38 @@
   color: rgba(34, 25, 10, 0.68);
 }
 
+/* On a phone the two buttons are narrow: tighter padding, a smaller icon and
+   a label that scales down with the viewport keep each label on one line
+   ("Nouvelle partie" is the longest), so both buttons carry the same weight. */
+@media (max-width: 559px) {
+  /* Equal columns even if a wider system serif makes a label overflow. */
+  .m-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .m-action {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .m-action .m-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .m-action__label {
+    font-size: clamp(13px, 3.9vw, 16px);
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m-action__hint {
+    font-size: 11px;
+  }
+}
+
 /* ---- Tab bar ---- */
 
 /* Sticks to the top of the sheet's scrolling body (its very top: the offset
